@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Loco Lemurs</title>
-<meta name="claude:search" content="A VR-only jungle playground. You play a lemur who pushes off the ground and climbs with the headset controllers, roaming a large arena with four computer lemurs.">
+<meta name="claude:search" content="A browser and VR jungle playground. Play with keyboard, touch controls, or a compatible VR headset.">
 <link href="https://fonts.googleapis.com/css2?family=Chewy&display=swap" rel="stylesheet">
 <style>
 :root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
@@ -14,15 +14,15 @@ canvas{display:block;touch-action:none}
 #menu{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:#0d2a25e0}
 h1{font-size:clamp(48px,12vw,96px);margin:0;color:#ffc642;font-weight:400}
 #menu p{max-width:30em;margin:8px auto}
-[hidden]{display:none}#vrgo{font:26px Chewy,sans-serif;padding:14px 34px;border:0;border-radius:40px;background:#ffc642;color:#173c35;margin:18px auto;cursor:pointer;box-shadow:0 5px 0 #a95f18}#vrgo:active{transform:translateY(3px);box-shadow:0 2px 0 #a95f18}
-</style><meta name="theme-color" content="#173c35">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-</head><body>
+[hidden]{display:none}#vrgo,#webgo{font:26px Chewy,sans-serif;padding:14px 28px;border:0;border-radius:40px;background:#ffc642;color:#173c35;margin:10px auto;cursor:pointer;box-shadow:0 5px 0 #a95f18}#vrgo:active,#webgo:active{transform:translateY(3px);box-shadow:0 2px 0 #a95f18}#webgo{background:#f2d2a0}#touch{position:fixed;left:12px;right:12px;bottom:14px;display:none;justify-content:space-between;align-items:end;pointer-events:none;z-index:5}.pad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:5px;pointer-events:auto}.pad button,#jump{border:2px solid #fff4d6;border-radius:14px;background:#173c35dd;color:#fff4d6;font:22px Chewy,sans-serif;touch-action:none;min-width:54px;min-height:54px}.pad button[data-k="KeyW"]{grid-column:2}.pad button[data-k="KeyA"]{grid-column:1;grid-row:2}.pad button[data-k="KeyS"]{grid-column:2;grid-row:2}.pad button[data-k="KeyD"]{grid-column:3;grid-row:2}#jump{pointer-events:auto;width:82px;height:82px;border-radius:50%;background:#d9582bcc}
+</style></head><body>
 <div id="hud"></div>
+<div id="touch" aria-label="Touch movement controls"><div class="pad"><button type="button" data-k="KeyW" aria-label="Forward">▲</button><button type="button" data-k="KeyA" aria-label="Left">◀</button><button type="button" data-k="KeyS" aria-label="Back">▼</button><button type="button" data-k="KeyD" aria-label="Right">▶</button></div><button id="jump" type="button">JUMP</button></div>
 <div id="menu"><div><h1>Loco Lemurs</h1>
 <p id="msg">Step into the jungle. Look around, climb, leap, and play as a lemur.</p>
 <button id="vrgo" class="vr" hidden>ENTER VR WORLD</button>
+<button id="webgo" type="button">PLAY IN THIS BROWSER</button>
+<p id="browserhelp">Keyboard: W A S D to move · arrow keys to turn · Space to jump. On phones/tablets, use the touch buttons.</p>
 <p id="vrmsg">Connecting to your VR headset…</p>
 <p id="lobby">Playing solo with computer lemurs.</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -200,6 +200,14 @@ function bot(p,dt){p.think-=dt;if(p.stun>0)return;
  if(p.think<=0){p.think=.34+Math.random()*.18;swing(p,p.last===0?1:0)}}
 
 const keys={};
+let jumpQueued=false;
+addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Space'&&!keys.Space)jumpQueued=true;keys[e.code]=true});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false)});
+function bindHold(el,code){const down=e=>{e.preventDefault();keys[code]=true},up=e=>{e.preventDefault();keys[code]=false};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,up))}
+document.querySelectorAll('[data-k]').forEach(b=>bindHold(b,b.dataset.k));
+bindHold($('jump'),'Space');
+$('webgo').onclick=()=>{setMode(0);playing=true;$('menu').style.display='none';$('touch').style.display='flex';$('hud').textContent='WASD move · arrows turn · Space jump';};
 
 function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();reset();
@@ -208,6 +216,13 @@ function loop(now,frame){const dt=Math.max(.001,Math.min(.033,(now-prev)/1000));
  const pose=ren.xr.isPresenting&&frame&&frame.getViewerPose(ren.xr.getReferenceSpace()),head=pose&&pose.transform.position;
  if(head)vr(me,dt,new T.Vector3(head.x,head.y,head.z),pose.transform.orientation);
  if(playing&&!open){time+=dt;
+  if(!ren.xr.isPresenting){
+   const turn=(keys.ArrowLeft||keys.KeyQ?1:0)-(keys.ArrowRight||keys.KeyE?1:0);me.yaw+=turn*2.5*dt;
+   const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+   const mag=Math.hypot(f,side)||1,fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw),rx=Math.cos(me.yaw),rz=-Math.sin(me.yaw);
+   me.vx=(fx*f+rx*side)/mag*7;me.vz=(fz*f+rz*side)/mag*7;
+   if(jumpQueued&&me.y<=.02){me.vy=7;me.air=1}jumpQueued=false;
+  }
   P.forEach((p,i)=>{if(i)bot(p,dt);move(p,dt)});
   if(head){rules(dt);say(msg||(others.size?`${others.size+1} in the lobby`:''))}
  }
@@ -218,7 +233,8 @@ function loop(now,frame){const dt=Math.max(.001,Math.min(.033,(now-prev)/1000));
  net(now,!!head);
  ren.render(scene,cam)}
 $('menu').onclick=()=>{};
+ren.xr.addEventListener('sessionstart',()=>{$('touch').style.display='none'});
+ren.xr.addEventListener('sessionend',()=>{$('touch').style.display=playing?'flex':'none'});
 if(navigator.xr)navigator.xr.addEventListener('sessiongranted',()=>vb.onclick());
 ren.setAnimationLoop(loop);
-</script><script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}))}</script>
-</body></html>
+</script></body></html>
