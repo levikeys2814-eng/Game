@@ -1,0 +1,18 @@
+{
+  "name": "Loco Lemurs",
+  "short_name": "Loco Lemurs",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#173c35",
+  "theme_color": "#173c35",
+  "description": "A VR jungle playground. Leap, climb, and play as a lemur.",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
